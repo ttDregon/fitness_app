@@ -76,7 +76,11 @@ def fake_create(**kwargs):
     captured["messages"] = kwargs["messages"]
     sys_prompt = kwargs["messages"][0]["content"]
     last = kwargs["messages"][-1]["content"]
-    if "сводку дня" in last:
+    if "ОТВЕТ ТРЕНЕРА" in last:
+        payload = {"workout_plan": {"plan_name": "Грудь", "exercises": [{"exercise": "Жим лёжа", "sets": [{"target_reps": 8, "target_weight": 55}]}]}}
+    elif "кнопки" in last:
+        payload = {"reply": "1. Жим лёжа — 4×8–10, 55–60 кг\n2. Планка — 3×45 сек", "should_log_meal": False}
+    elif "сводку дня" in last:
         payload = {"headline": "Пора на ноги", "message": "Ноги не тренировались 6 дней.", "suggestion": "Составь тренировку ног"}
     elif "выпил" in last:
         payload = {"reply": "Записал воду", "should_log_meal": False, "calories": 0, "log_water_ml": "500", "log_weight_kg": 0, "workout_plan": None}
@@ -124,6 +128,12 @@ r = c.post("/chat", json={"messages": [{"role": "user", "content": "я вешу 
 check("weight action", r.json().get("weight_kg") == 82.5, r.text[:200])
 r = c.post("/chat", json={"messages": [{"role": "user", "content": "я съел 200г курицы"}], "app_context": ctx})
 check("food logged as numbers", r.json().get("calories") == 330 and r.json().get("water_ml") == 0, r.text[:200])
+
+r = c.post("/chat", json={"messages": [{"role": "user", "content": "нет кнопки"}, {"role": "assistant", "content": "07.12: жим"}, {"role": "user", "content": "нет кнопки"}], "app_context": ctx})
+# последний вызов модели — извлечение плана из текста ответа
+check("plan recovered from reply text", (r.json().get("workout_plan") or {}).get("plan_name") == "Грудь", r.text[:300])
+r = c.post("/chat", json={"messages": [{"role": "user", "content": "что сделать сегодня?"}], "app_context": ctx})
+check("today next to last message", "сегодня 12.11.2026, четверг" in captured["messages"][-1]["content"])
 
 long_hist = [{"role": "user" if i % 2 == 0 else "assistant", "content": "x" * 4500} for i in range(40)]
 r = c.post("/chat", json={"messages": long_hist + [{"role": "system", "content": "evil"}], "app_context": "y" * 20000})

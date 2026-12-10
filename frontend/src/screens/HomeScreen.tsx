@@ -6,6 +6,7 @@ import { LineChart } from 'react-native-chart-kit';
 import { ScrollPicker } from '../components/ScrollPicker';
 import { GradientButton, GradientView } from '../components/Gradient';
 import { PremiumBanner } from '../components/PremiumBanner';
+import { CompanionBuddy } from '../components/CompanionBuddy';
 import { weightWholeData, decimalsData } from '../utils/pickers';
 import { goalProgressPct } from '../utils/goal';
 import { plural } from '../utils/date';
@@ -25,7 +26,7 @@ export default function HomeScreen() {
     setScheduleStep, schedDate, schedTime, setDatePickerVisible, setTimePickerVisible, datePickerVisible,
     tempDate, onDateChange, timePickerVisible, onTimeChange, saveTrainingSession, setIsSchedulingVisible,
     smoothStateUpdate, chartPeriod, setChartPeriod, chartDataMemo, upcomingSessions, deleteSession,
-    removeWater, companionBrief, isBriefLoading, refreshCompanionBrief, askCompanion, workoutSummary, bootReady,
+    removeWater, companionBrief, refreshCompanionBrief, workoutSummary, bootReady,
   } = useApp();
 
   // Совет компаньона на день: подтягивается сам один раз в сутки (дальше — из кэша),
@@ -227,6 +228,7 @@ export default function HomeScreen() {
   const caloriesProgress = dailyCalorieNorm > 0 ? Math.min((consumedCalories / dailyCalorieNorm) * 100, 100) : 0;
 
   return (
+    <View style={{ flex: 1 }}>
     <ScrollView contentContainerStyle={styles.mainContent} showsVerticalScrollIndicator={false}>
       <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
       <View style={styles.header}>
@@ -235,38 +237,6 @@ export default function HomeScreen() {
           <Text style={styles.subGreeting}>{userRole === 'trainer' ? 'Тренер' : 'Спортсмен'}</Text>
         </View>
         <TouchableOpacity onPress={() => handleTabChange('profile')} style={styles.profileBtn}><Ionicons name="person-circle-outline" size={42} color={COLORS.textPrimary} /></TouchableOpacity>
-      </View>
-
-      <View style={companionCard}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
-          <View style={companionIcon}><Ionicons name="sparkles" size={18} color="#fff" /></View>
-          <Text style={{ flex: 1, color: COLORS.textSecondary, fontSize: 13, fontWeight: '800', letterSpacing: 0.3 }}>КОМПАНЬОН STRIVA</Text>
-          <TouchableOpacity onPress={() => refreshCompanionBrief(true)} disabled={isBriefLoading} style={{ padding: 4 }} accessibilityLabel="Обновить совет">
-            {isBriefLoading ? <ActivityIndicator size="small" color={COLORS.indigo} /> : <Ionicons name="refresh" size={18} color={COLORS.textMuted} />}
-          </TouchableOpacity>
-        </View>
-        {companionBrief ? (
-          <>
-            <Text style={{ color: COLORS.textPrimary, fontSize: 18, fontWeight: '800', marginBottom: 6 }}>{companionBrief.headline}</Text>
-            <Text style={{ color: COLORS.textSecondary, fontSize: 14, lineHeight: 20 }}>{companionBrief.message}</Text>
-          </>
-        ) : (
-          <Text style={{ color: COLORS.textSecondary, fontSize: 14, lineHeight: 20 }}>
-            {isBriefLoading ? 'Смотрю твой журнал, питание и вес…' : 'Я вижу твои тренировки, питание, воду и вес. Спроси — и я отвечу по твоим реальным данным.'}
-          </Text>
-        )}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 12 }}>
-          <TouchableOpacity onPress={() => askCompanion('Пересмотри мои последние тренировки и посоветуй, что сделать сегодня. Дай конкретный план с весами.')} style={companionChip}>
-            <Ionicons name="barbell-outline" size={14} color={COLORS.indigo} />
-            <Text style={companionChipText}>Что сделать сегодня?</Text>
-          </TouchableOpacity>
-          {!!companionBrief?.suggestion && (
-            <TouchableOpacity onPress={() => askCompanion(companionBrief.suggestion)} style={companionChip}>
-              <Ionicons name="chatbubble-ellipses-outline" size={14} color={COLORS.indigo} />
-              <Text style={companionChipText} numberOfLines={1}>{companionBrief.suggestion}</Text>
-            </TouchableOpacity>
-          )}
-        </View>
       </View>
 
       <PremiumBanner />
@@ -454,11 +424,9 @@ export default function HomeScreen() {
         </Modal>
       )}
     </ScrollView>
+    <CompanionBuddy />
+    </View>
   );
 }
 
-const companionCard = { backgroundColor: COLORS.card, borderRadius: 24, padding: 18, marginBottom: 16, borderWidth: 1, borderColor: 'rgba(99,102,241,0.35)' };
-const companionIcon = { width: 30, height: 30, borderRadius: 10, backgroundColor: COLORS.indigo, alignItems: 'center' as const, justifyContent: 'center' as const, marginRight: 10 };
-const companionChip = { flexDirection: 'row' as const, alignItems: 'center' as const, maxWidth: '100%' as const, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, marginRight: 8, marginBottom: 6, backgroundColor: 'rgba(99,102,241,0.12)', borderWidth: 1, borderColor: 'rgba(99,102,241,0.35)' };
-const companionChipText = { color: COLORS.textPrimary, fontSize: 13, fontWeight: '700' as const, marginLeft: 6, flexShrink: 1 };
 const weekCard = { flexDirection: 'row' as const, alignItems: 'center' as const, backgroundColor: COLORS.card, borderRadius: 22, padding: 16, marginTop: -14, marginBottom: 20, borderWidth: 1, borderColor: 'rgba(34,211,238,0.22)' };

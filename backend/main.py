@@ -354,6 +354,55 @@ def _clean_plan(plan):
     return {"plan_name": str(plan.get("plan_name") or "Тренировка").strip()[:60], "exercises": exercises[:12]}
 
 
+WEEKDAYS_RU = ["понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"]
+
+
+def _today_label(app_context) -> str:
+    """Сегодняшняя дата пользователя: из строки «Сейчас: ГГГГ-ММ-ДД» снимка приложения
+    (там его часовой пояс). Старые версии снимок не шлют — берём дату сервера (UTC)."""
+    m = re.search(r"Сейчас: (\d{4})-(\d{2})-(\d{2})", app_context or "")
+    try:
+        day = datetime(*map(int, m.groups())) if m else datetime.now(timezone.utc)
+    except ValueError:
+        day = datetime.now(timezone.utc)
+    return f"{day:%d.%m.%Y}, {WEEKDAYS_RU[day.weekday()]}"
+
+
+# «4×8», «3х12», «3 подхода» — по двум таким местам считаем, что в тексте может быть тренировка.
+_SETS_RE = re.compile(r"\d\s*[×xх*]\s*\d|\d\s*подход", re.IGNORECASE)
+
+
+def _plan_from_reply(reply):
+    """ИИ расписал тренировку текстом, но не заполнил workout_plan — без него в приложении нет
+    кнопки «Добавить в тренировку». Достаём план из текста отдельным запросом."""
+    if not isinstance(reply, str) or len(_SETS_RE.findall(reply)) < 2:
+        return None
+    prompt = f"""
+    Ниже ответ фитнес-тренера. Если в нём ПРЕДЛАГАЕТСЯ тренировка, которую нужно выполнить, перенеси её в JSON:
+    {{"workout_plan": {{"plan_name": "Короткое название", "exercises": [{{"exercise": "Название", "sets": [{{"target_reps": 8, "target_weight": 40}}]}}]}}}}
+    Правила: по одному элементу в "sets" на каждый подход; только числа; из диапазона («8–10», «55–60 кг») бери меньшее;
+    без веса — 0; для упражнений на время target_reps — это секунды.
+    Если это разбор уже выполненных тренировок, а не предложение — верни {{"workout_plan": null}}.
+
+    ОТВЕТ ТРЕНЕРА:
+    {reply[:MAX_MESSAGE_CHARS]}
+    """
+    try:
+        response = client.chat.completions.create(
+            model="deepseek-chat",
+            messages=[
+                {"role": "system", "content": "You output valid JSON only."},
+                {"role": "user", "content": prompt},
+            ],
+            response_format={"type": "json_object"},
+            temperature=0,
+        )
+        return _clean_plan(json.loads(response.choices[0].message.content).get("workout_plan"))
+    except Exception as e:
+        print(f"❌ Не удалось достать план из ответа: {e}")
+        return None
+
+
 # Лёгкие health-роуты: ничего не вызывают (ни DeepSeek, ни Supabase), отвечают мгновенно.
 # Нужны, чтобы (1) фронт «будил» Render при старте и (2) внешний бесплатный пингер
 # (UptimeRobot/cron-job.org) держал сервер живым, не давая ему заснуть.
@@ -835,6 +884,16 @@ def chat_assistant(req: ChatRequest, request: Request, authorization: Optional[s
         else:
             api_messages.append({"role": "user", "content": content})
 
+    # В долгом диалоге модель «застревает» в дне, когда он начинался: даты из старых сообщений
+    # ближе к концу запроса, чем системный промпт. Поэтому сегодняшнюю дату ставим прямо
+    # перед последним сообщением.
+    if len(api_messages) > 1 and api_messages[-1]["role"] == "user":
+        api_messages[-1]["content"] = (
+            f"[Пометка приложения: сегодня {_today_label(req.app_context)}. Более ранние сообщения диалога "
+            "могли быть написаны в другие дни — «сегодня», «вчера» и дату тренировки считай от этой даты.]\n"
+            + api_messages[-1]["content"]
+        )
+
     try:
         response = client.chat.completions.create(
             model="deepseek-chat",
@@ -851,7 +910,7 @@ def chat_assistant(req: ChatRequest, request: Request, authorization: Optional[s
 
         # Подстраховка от кривого workout_plan (не тот тип, пустой список и т.п.) —
         # лучше молча отбросить его, чем уронить фронтенд на некорректных данных.
-        workout_plan = _clean_plan(parsed_reply.get("workout_plan"))
+        workout_plan = _clean_plan(parsed_reply.get("workout_plan")) or _plan_from_reply(parsed_reply.get("reply"))
 
         # Приложение записывает в дневник всё, где calories > 0. ИИ иногда заполняет КБЖУ и на
         # вопрос («сколько калорий в пицце?»), ставя should_log_meal: false — такое обнуляем,

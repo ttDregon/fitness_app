@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, ScrollView, LayoutAnimation } from 'react-native';
+import { View, TouchableOpacity, ActivityIndicator, ScrollView, LayoutAnimation } from 'react-native';
+import { Text, TextInput } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
 import { ScrollPicker } from '../components/ScrollPicker';
 import { GradientButton } from '../components/Gradient';

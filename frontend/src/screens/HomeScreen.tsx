@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
-import { View, Text, TouchableOpacity, ActivityIndicator, ScrollView, StatusBar, Modal, Animated, LayoutAnimation } from 'react-native';
+import { View, TouchableOpacity, ActivityIndicator, ScrollView, StatusBar, Modal, Animated, LayoutAnimation } from 'react-native';
+import { Text } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { LineChart } from 'react-native-chart-kit';
@@ -233,7 +234,7 @@ export default function HomeScreen() {
       <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
       <View style={styles.header}>
         <View style={{ flex: 1, marginRight: 15 }}>
-          <Text style={styles.greeting} numberOfLines={1}>Привет, {displayName}! 👋</Text>
+          <Text style={styles.greeting} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>Привет, {displayName}! 👋</Text>
           <Text style={styles.subGreeting}>{userRole === 'trainer' ? 'Тренер' : 'Спортсмен'}</Text>
         </View>
         <TouchableOpacity onPress={() => handleTabChange('profile')} style={styles.profileBtn}><Ionicons name="person-circle-outline" size={42} color={COLORS.textPrimary} /></TouchableOpacity>
@@ -266,14 +267,14 @@ export default function HomeScreen() {
         <TouchableOpacity style={[styles.metricCard, { borderColor: 'rgba(139,92,246,0.22)' }]} onPress={() => openAnimatedModal(setIsWeightModalVisible)}>
           <Ionicons name="scale" size={30} color={COLORS.violet} style={{marginBottom: 8}} />
           <Text style={styles.metricTitle}>Вес</Text>
-          <Text style={styles.metricValue}>{currentWeight > 0 ? `${currentWeight} кг` : '---'}</Text>
+          <Text style={styles.metricValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{currentWeight > 0 ? `${currentWeight} кг` : '---'}</Text>
           <Text style={{fontSize: 13, color: COLORS.accentHover, marginTop: 4, fontWeight: '600'}}>Изменить 📝</Text>
         </TouchableOpacity>
 
         <View style={[styles.metricCard, { borderColor: 'rgba(34,211,238,0.22)' }]}>
           <Ionicons name="water" size={30} color={COLORS.cyan} style={{marginBottom: 8}} />
           <Text style={styles.metricTitle}>Вода</Text>
-          <Text style={styles.metricValue}>{waterIntake.toFixed(1)} л</Text>
+          <Text style={styles.metricValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{waterIntake.toFixed(1)} л</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <TouchableOpacity style={[styles.miniBtn, { paddingHorizontal: 12, marginRight: 6, opacity: waterIntake > 0 ? 1 : 0.4 }]} onPress={removeWater} disabled={waterIntake <= 0} accessibilityLabel="Убрать 200 мл"><Text style={styles.miniBtnText}>−</Text></TouchableOpacity>
             <TouchableOpacity style={[styles.miniBtn, { paddingHorizontal: 12 }]} onPress={addWater} onLongPress={resetWater} accessibilityLabel="Добавить 200 мл"><Text style={styles.miniBtnText}>+200 мл</Text></TouchableOpacity>
@@ -328,7 +329,7 @@ export default function HomeScreen() {
                   )}
                   {maintenanceCalories > 0 && (
                     <Text style={{ color: COLORS.textMuted, fontSize: 12, marginTop: 12, textAlign: 'center', lineHeight: 18 }}>
-                      Поддержка ≈ {maintenanceCalories} ккал/день{'\n'}вес авто-досчитывается по итогам дня (питание) и через час после тренировки
+                      Поддержка ≈ {maintenanceCalories} ккал/день
                     </Text>
                   )}
                   {targetWeight && targetWeight > 0 && currentWeight > 0 && (() => {

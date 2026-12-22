@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, ScrollView, NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
+import { View, ScrollView, NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
+import { Text } from './AppText';
 import { COLORS } from '../theme';
 import type { ScrollPickerItem } from '../types';
 

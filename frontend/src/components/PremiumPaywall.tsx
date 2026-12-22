@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, Modal, ScrollView, ActivityIndicator, Linking } from 'react-native';
+import { View, TouchableOpacity, Modal, ScrollView, ActivityIndicator, Linking } from 'react-native';
+import { Text } from './AppText';
 import { Ionicons } from '@expo/vector-icons';
 import { GradientButton, GradientView } from './Gradient';
 import { COLORS, GRADIENTS } from '../theme';

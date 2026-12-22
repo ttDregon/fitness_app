@@ -42,7 +42,7 @@ export const styles = StyleSheet.create({
   metricCardFull: { width: '100%', backgroundColor: COLORS.card, padding: 24, borderRadius: 28, alignItems: 'center', marginBottom: 20, borderWidth: 1, borderColor: COLORS.borderSoft, shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.25, shadowRadius: 16, elevation: 4 },
   metricValueFull: { fontSize: 36, fontWeight: '900', color: COLORS.textPrimary, marginVertical: 8, letterSpacing: -1 },
   metricsRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 30 },
-  metricCard: { width: '48%', backgroundColor: COLORS.card, padding: 24, borderRadius: 28, alignItems: 'center', borderWidth: 1, borderColor: COLORS.borderSoft, shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.22, shadowRadius: 14, elevation: 4 },
+  metricCard: { width: '48%', backgroundColor: COLORS.card, paddingVertical: 24, paddingHorizontal: 14, borderRadius: 28, alignItems: 'center', borderWidth: 1, borderColor: COLORS.borderSoft, shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.22, shadowRadius: 14, elevation: 4 },
   metricTitle: { fontSize: 15, color: COLORS.textSecondary, fontWeight: '600' },
   metricValue: { fontSize: 26, fontWeight: '900', color: COLORS.textPrimary, marginVertical: 6, letterSpacing: -0.5 },
   miniBtn: { marginTop: 8, backgroundColor: 'rgba(34, 211, 238, 0.14)', paddingVertical: 8, paddingHorizontal: 16, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(34, 211, 238, 0.3)' },
@@ -220,7 +220,7 @@ export const styles = StyleSheet.create({
   chatSidebarItemText: { fontSize: 16, color: COLORS.textPrimary, flex: 1, fontWeight: '600' },
 
   macrosRowContainer: { flexDirection: 'row', justifyContent: 'space-between', width: '100%', marginBottom: 15 },
-  macroCard: { backgroundColor: COLORS.card, width: '31%', padding: 18, borderRadius: 24, alignItems: 'center', borderWidth: 1, borderColor: COLORS.borderSoft, shadowColor: '#000', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.2, shadowRadius: 10, elevation: 3 },
+  macroCard: { backgroundColor: COLORS.card, width: '31%', paddingVertical: 18, paddingHorizontal: 10, borderRadius: 24, alignItems: 'center', borderWidth: 1, borderColor: COLORS.borderSoft, shadowColor: '#000', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.2, shadowRadius: 10, elevation: 3 },
   macroLabel: { fontSize: 15, color: COLORS.textSecondary, fontWeight: '800', marginBottom: 8 },
   macroValueSmall: { fontSize: 15, color: COLORS.textPrimary, marginBottom: 12, fontWeight: '800' },
   macroProgressBg: { width: '100%', height: 8, backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 4, overflow: 'hidden' },

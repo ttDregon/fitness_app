@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, ScrollView, StatusBar, Modal, Animated } from 'react-native';
+import { View, TouchableOpacity, ActivityIndicator, ScrollView, StatusBar, Modal, Animated } from 'react-native';
+import { Text, TextInput } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
 import { GradientButton, GradientView } from '../components/Gradient';
 import { KeyboardAvoid } from '../components/KeyboardAvoid';
@@ -48,7 +49,7 @@ export default function NutritionScreen() {
     <View style={styles.mainContent}>
       <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
       <View style={styles.header}>
-        <View style={{ flex: 1, marginRight: 15 }}><Text style={styles.pageTitle} numberOfLines={1}>Питание</Text></View>
+        <View style={{ flex: 1, marginRight: 15 }}><Text style={styles.pageTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>Питание</Text></View>
         <TouchableOpacity onPress={() => handleTabChange('profile')} style={styles.profileBtn}><Ionicons name="person-circle-outline" size={42} color={COLORS.textPrimary} /></TouchableOpacity>
       </View>
 
@@ -71,22 +72,22 @@ export default function NutritionScreen() {
 
         <View style={styles.macrosRowContainer}>
            <View style={styles.macroCard}>
-              <Text style={styles.macroLabel}>Белки</Text>
-              <Text style={styles.macroValueSmall}>{consumedMacros.protein}/{dailyMacros.protein}</Text>
+              <Text style={styles.macroLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>Белки</Text>
+              <Text style={styles.macroValueSmall} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{consumedMacros.protein}/{dailyMacros.protein}</Text>
               <View style={styles.macroProgressBg}>
                  <View style={[styles.macroProgressFill, { width: `${pProgress}%`, backgroundColor: COLORS.protein }]} />
               </View>
            </View>
            <View style={styles.macroCard}>
-              <Text style={styles.macroLabel}>Жиры</Text>
-              <Text style={styles.macroValueSmall}>{consumedMacros.fat}/{dailyMacros.fat}</Text>
+              <Text style={styles.macroLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>Жиры</Text>
+              <Text style={styles.macroValueSmall} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{consumedMacros.fat}/{dailyMacros.fat}</Text>
               <View style={styles.macroProgressBg}>
                  <View style={[styles.macroProgressFill, { width: `${fProgress}%`, backgroundColor: COLORS.fat }]} />
               </View>
            </View>
            <View style={styles.macroCard}>
-              <Text style={styles.macroLabel}>Углеводы</Text>
-              <Text style={styles.macroValueSmall}>{consumedMacros.carb}/{dailyMacros.carb}</Text>
+              <Text style={styles.macroLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>Углеводы</Text>
+              <Text style={styles.macroValueSmall} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{consumedMacros.carb}/{dailyMacros.carb}</Text>
               <View style={styles.macroProgressBg}>
                  <View style={[styles.macroProgressFill, { width: `${cProgress}%`, backgroundColor: COLORS.carb }]} />
               </View>

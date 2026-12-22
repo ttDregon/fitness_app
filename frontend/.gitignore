@@ -42,3 +42,6 @@ yarn-error.*
 # signing secrets - never commit
 /secrets
 *.keystore
+
+# signing passwords for EAS - never commit
+credentials.json

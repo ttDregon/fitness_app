@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StatusBar, Modal, Animated, Platform } from 'react-native';
+import { View, ScrollView, TouchableOpacity, StatusBar, Modal, Animated, Platform } from 'react-native';
+import { Text } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
 import { TabErrorBoundary } from '../components/TabErrorBoundary';
 import { PremiumPaywall } from '../components/PremiumPaywall';
@@ -68,9 +69,9 @@ export default function MainShell() {
       <PremiumPaywall />
 
       <View style={[styles.tabBar, { paddingBottom: Platform.OS === 'ios' ? 35 : 20, paddingTop: 15 }]}>
-        <TouchableOpacity style={styles.tabItem} onPress={() => handleTabChange('chat')}><Ionicons name={currentTab === 'chat' ? "chatbubble" : "chatbubble-outline"} size={28} color={currentTab === 'chat' ? COLORS.indigo : COLORS.textSecondary} /></TouchableOpacity>
-        <TouchableOpacity style={styles.tabItem} onPress={() => handleTabChange('workout')}><Ionicons name={currentTab === 'workout' ? "barbell" : "barbell-outline"} size={32} color={currentTab === 'workout' ? COLORS.amber : COLORS.textSecondary} /></TouchableOpacity>
-        <TouchableOpacity style={styles.tabItem} onPress={() => handleTabChange('home')}>
+        <TouchableOpacity accessibilityRole="tab" accessibilityLabel="Чат" accessibilityState={{ selected: currentTab === 'chat' }} style={styles.tabItem} onPress={() => handleTabChange('chat')}><Ionicons name={currentTab === 'chat' ? "chatbubble" : "chatbubble-outline"} size={28} color={currentTab === 'chat' ? COLORS.indigo : COLORS.textSecondary} /></TouchableOpacity>
+        <TouchableOpacity accessibilityRole="tab" accessibilityLabel="Тренировки" accessibilityState={{ selected: currentTab === 'workout' }} style={styles.tabItem} onPress={() => handleTabChange('workout')}><Ionicons name={currentTab === 'workout' ? "barbell" : "barbell-outline"} size={32} color={currentTab === 'workout' ? COLORS.amber : COLORS.textSecondary} /></TouchableOpacity>
+        <TouchableOpacity accessibilityRole="tab" accessibilityLabel="Главная" accessibilityState={{ selected: currentTab === 'home' }} style={styles.tabItem} onPress={() => handleTabChange('home')}>
           {currentTab === 'home' ? (
             <GradientView colors={GRADIENTS.violetIndigo} style={styles.homeTabIcon}>
               <Ionicons name="home" size={32} color="#fff" />
@@ -81,8 +82,8 @@ export default function MainShell() {
             </View>
           )}
         </TouchableOpacity>
-        <TouchableOpacity style={styles.tabItem} onPress={() => handleTabChange('club')}><Ionicons name={currentTab === 'club' ? "people" : "people-outline"} size={32} color={currentTab === 'club' ? COLORS.rose : COLORS.textSecondary} /></TouchableOpacity>
-        <TouchableOpacity style={styles.tabItem} onPress={() => handleTabChange('stats')}><Ionicons name={currentTab === 'stats' ? "stats-chart" : "stats-chart-outline"} size={28} color={currentTab === 'stats' ? COLORS.cyan : COLORS.textSecondary} /></TouchableOpacity>
+        <TouchableOpacity accessibilityRole="tab" accessibilityLabel="Клуб" accessibilityState={{ selected: currentTab === 'club' }} style={styles.tabItem} onPress={() => handleTabChange('club')}><Ionicons name={currentTab === 'club' ? "people" : "people-outline"} size={32} color={currentTab === 'club' ? COLORS.rose : COLORS.textSecondary} /></TouchableOpacity>
+        <TouchableOpacity accessibilityRole="tab" accessibilityLabel="Статистика" accessibilityState={{ selected: currentTab === 'stats' }} style={styles.tabItem} onPress={() => handleTabChange('stats')}><Ionicons name={currentTab === 'stats' ? "stats-chart" : "stats-chart-outline"} size={28} color={currentTab === 'stats' ? COLORS.cyan : COLORS.textSecondary} /></TouchableOpacity>
       </View>
     </ScreenBackground>
   );

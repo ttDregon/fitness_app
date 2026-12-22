@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useMemo } from 'react';
 import { Platform, Animated, Easing, LayoutAnimation, ScrollView, Linking, AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { levelInfo, type TrainingLevel } from '../utils/training';
 import { isAuthApiError } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { kvGet, kvSet, kvRemove, kvGetJSON, kvSetJSON } from '../lib/storage';
@@ -12,7 +13,7 @@ import { applyRemoteChats, chatIdsToFetch, dirtyChats, nextChatStamp, syncedVers
 import { fetchChatMeta, fetchChatRows, upsertChats, pushChatTombstones } from '../lib/chatSync';
 import { translateAuthError, isValidEmail } from '../utils/authErrors';
 import {
-  parseWorkout, parseMeals, calculateLoss, sendChat, getBackendUrl, notifyUser, generateWorkoutPlan,
+  parseWorkout, parseMeals, sendChat, getBackendUrl, notifyUser, generateWorkoutPlan,
   fetchCompanionBrief, type CompanionPersona,
 } from '../api/backend';
 import {
@@ -102,8 +103,6 @@ function useAppController() {
   useEffect(() => { selfMealsRef.current = selfMealsToday; }, [selfMealsToday]);
   useEffect(() => { assignedMealsRef.current = assignedMealsToday; }, [assignedMealsToday]);
 
-  const [lastActivityTime, setLastActivityTime] = useState<number | null>(null);
-  const [pendingExerciseCount, setPendingExerciseCount] = useState<number>(0);
   const [savedAccounts, setSavedAccounts] = useState<SavedAccount[]>([]);
   const [isAccountSwitcherVisible, setIsAccountSwitcherVisible] = useState<boolean>(false);
   const [currentTab, setCurrentTab] = useState<string>('home');
@@ -263,11 +262,6 @@ function useAppController() {
     try {
       const today = getCurrentDateString();
       let lastDate = Platform.OS !== 'web' ? await AsyncStorage.getItem('lastSavedDate') : window.localStorage.getItem('lastSavedDate');
-
-      // Влияние питания на вес считает только settleCalorieWeight (от поддержки, лишь за дни с
-      // записанной едой). Здесь раньше был второй пересчёт — от нормы С УЧЁТОМ цели и даже при
-      // пустом дне, т.е. вес списывался дважды, а без записей еды «худел» на ~0.3 кг за день.
-      if (lastDate && lastDate !== today) settleCalorieWeight();
 
       if (lastDate !== today) {
          if (Platform.OS !== 'web') await AsyncStorage.setItem('lastSavedDate', today);
@@ -479,18 +473,6 @@ function useAppController() {
   useEffect(() => {
     if (!session) return; // нет сессии → экран входа; bootReady не нужен
     let cancelled = false;
-    const loadPending = async () => {
-      const uid = session.user?.id;
-      if (!uid) return;
-      try {
-        await migrateLegacyPending(uid);
-        const savedPending = await kvGetJSON<WorkoutData[]>(pendingKey(uid), []);
-        const savedTime = await kvGet(activityKey(uid));
-        if (isStale(uid)) return;
-        setPendingExerciseCount(Array.isArray(savedPending) ? savedPending.length : 0);
-        setLastActivityTime(savedTime ? parseInt(savedTime, 10) : null);
-      } catch (e) {}
-    };
     // Ждём ключевые данные (но не дольше 7с), затем снимаем экран загрузки.
     (async () => {
       const tasks = [
@@ -502,9 +484,8 @@ function useAppController() {
         Promise.allSettled(tasks),
         new Promise(res => setTimeout(res, 7000)),
       ]);
-      loadPending();
       registerPushToken(); // не блокирует показ интерфейса
-      settleCalorieWeight(); // досчитать влияние вчерашнего питания на вес
+      cleanupWeightAutoCalc(session.user?.id);
       if (!cancelled) setBootReady(true);
     })();
     return () => { cancelled = true; };
@@ -535,59 +516,11 @@ function useAppController() {
     }
   }, [chartPeriod]);
 
-  // Эффект ниже перезапускается при смене currentWeight — в том числе от собственного
-  // setCurrentWeight, пока ещё идёт запрос. Без флага второй проход находил те же
-  // pendingExercises (их удаляли только в самом конце) и списывал вес повторно.
-  const pendingWeightBusyRef = useRef(false);
-  useEffect(() => {
-    const checkPendingWeight = async () => {
-      if (!session || !session.user || currentWeight <= 0 || pendingWeightBusyRef.current) return;
-      pendingWeightBusyRef.current = true;
-      try {
-        const uid = session.user.id;
-        const timeStr = await kvGet(activityKey(uid));
-
-        if (!timeStr) return;
-        const lastTime = parseInt(timeStr, 10);
-        if (Date.now() - lastTime >= 3600000) {
-          const savedPending = await kvGet(pendingKey(uid));
-          // Сначала «забираем» подходы из хранилища, потом считаем — повторно их уже не посчитать.
-          await kvRemove(pendingKey(uid)); await kvRemove(activityKey(uid));
-          setPendingExerciseCount(0); setLastActivityTime(null);
-
-          if (savedPending) {
-            const pending = JSON.parse(savedPending);
-            if (pending.length > 0) {
-              try {
-                const data = await calculateLoss(currentWeight, pending);
-                const loss = data.weight_loss_kg || 0;
-                if (loss > 0) {
-                  let newW = parseFloat((currentWeight - loss).toFixed(2));
-                  if (newW > 0 && session.user?.id) {
-                    await supabase.from('profiles').update({ weight: newW }).eq('id', session.user.id);
-                    await supabase.from('weight_log').insert([{ user_id: session.user.id, weight: newW }]);
-                    const newLog: WeightLog = { id: Date.now().toString(), weight: newW, created_at: new Date().toISOString() };
-                    setWeightHistoryLogs(prev => [newLog, ...prev]);
-                    smoothStateUpdate(() => setCurrentWeight(newW));
-                    await fetchWeightLog();
-                  }
-                }
-              } catch(e) {}
-            }
-          }
-        }
-      } catch (e) {} finally { pendingWeightBusyRef.current = false; }
-    };
-    const interval = setInterval(checkPendingWeight, 30000);
-    checkPendingWeight(); return () => clearInterval(interval);
-  }, [session, currentWeight, userGoal]);
-
   // ===================== ПИТАНИЕ =====================
   // Итоги дня считаются из БАЗЫ: Σ meal_log за сегодня (самозапись + еда из чата) + съеденные
   // блюда из меню тренера. Раньше итоги жили только в AsyncStorage — после переустановки или
   // на втором телефоне «съедено» обнулялось, еду из чата не видел тренер, и ошибочно
-  // записанное блюдо было нельзя удалить. Локальная копия осталась как кэш: офлайн-фолбэк
-  // и источник для settleCalorieWeight (вчерашние калории → вес).
+  // записанное блюдо было нельзя удалить. Локальная копия осталась как кэш: офлайн-фолбэк.
   type Totals = { c: number; p: number; f: number; cb: number };
   const ZERO: Totals = { c: 0, p: 0, f: 0, cb: 0 };
   const sumMeals = (rows: { calories: number; protein: number; fat: number; carbs: number }[]): Totals =>
@@ -889,93 +822,13 @@ function useAppController() {
     return ok;
   };
 
-  // Подходы, ещё не учтённые в весе (через час после тренировки их «списывает» checkPendingWeight).
-  // Ключи — свои у каждого аккаунта: раньше они были общими на телефон, и тренировка одного
-  // аккаунта после переключения уменьшала вес другому.
-  const pendingKey = (uid: string) => `pendingExercises_${uid}`;
-  const activityKey = (uid: string) => `lastActivityTime_${uid}`;
-  // Версии до этой хранили подходы без привязки к аккаунту — отдаём их тому, кто сейчас вошёл.
-  const migrateLegacyPending = async (uid: string) => {
-    const legacy = await kvGet('pendingExercises');
-    const legacyTime = await kvGet('lastActivityTime');
-    if (legacy === null && legacyTime === null) return;
-    if (legacy !== null && (await kvGet(pendingKey(uid))) === null) {
-      await kvSet(pendingKey(uid), legacy);
-      if (legacyTime !== null) await kvSet(activityKey(uid), legacyTime);
-    }
-    await kvRemove('pendingExercises'); await kvRemove('lastActivityTime');
-  };
-
-  const registerActivityForWeightLoss = async (exercisesArray: WorkoutData[], isAdding: boolean) => {
-    const uid = session?.user?.id;
-    if (!uid) return;
-    try {
-      let pending = await kvGetJSON<WorkoutData[]>(pendingKey(uid), []);
-      if (!Array.isArray(pending)) pending = [];
-      if (isAdding) pending = [...pending, ...exercisesArray];
-      else { const idsToRemove = exercisesArray.map((e: WorkoutData) => e.id); pending = pending.filter((e: WorkoutData) => !idsToRemove.includes(e.id)); }
-      const now = Date.now();
-      if (pending.length > 0) {
-        await kvSet(pendingKey(uid), JSON.stringify(pending)); await kvSet(activityKey(uid), now.toString());
-        if (!isStale(uid)) { setPendingExerciseCount(pending.length); setLastActivityTime(now); }
-      } else {
-        await kvRemove(pendingKey(uid)); await kvRemove(activityKey(uid));
-        if (!isStale(uid)) { setPendingExerciseCount(0); setLastActivityTime(null); }
-      }
-    } catch (e) {}
-  };
-
-  // Раз в день досчитываем влияние ПИТАНИЯ на вес: (съедено вчера − поддержка) / 7700 кг.
-  // Поддержка = TDEE без коррекции на цель. Двигаем вес только за дни, где еда реально записана.
-  // Активность (тренировки) учитывается отдельно — checkPendingWeight через час после тренировки.
-  const KCAL_PER_KG = 7700;
-  const settlingRef = useRef(false); // запуск на старте и смена дня могут совпасть — не считать дважды
-  const settleCalorieWeight = async () => {
-    if (!session?.user?.id || settlingRef.current) return;
-    settlingRef.current = true;
-    try { await settleCalorieWeightOnce(session.user.id); } finally { settlingRef.current = false; }
-  };
-  const settleCalorieWeightOnce = async (uid: string) => {
-    const today = getCurrentDateString();
-    const settleKey = `weightSettle_${uid}`;
-    const readKV = async (k: string) => Platform.OS !== 'web' ? await AsyncStorage.getItem(k) : (typeof window !== 'undefined' ? window.localStorage.getItem(k) : null);
-    const writeKV = async (k: string, v: string) => { if (Platform.OS !== 'web') await AsyncStorage.setItem(k, v); else if (typeof window !== 'undefined') window.localStorage.setItem(k, v); };
-    try {
-      const lastSettled = await readKV(settleKey);
-      if (!lastSettled) { await writeKV(settleKey, today); return; } // первый запуск — без пересчёта задним числом
-      if (lastSettled >= today) return; // уже сегодня считали
-
-      // вчерашняя дата (по локальному времени)
-      const d = new Date(today + 'T12:00:00');
-      d.setDate(d.getDate() - 1);
-      const yKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-
-      // профиль → текущий вес + поддержка (TDEE)
-      const { data: prof } = await supabase.from('profiles').select('weight, height, age, gender, workouts_per_week').eq('id', uid).single();
-      if (!prof?.weight || !prof.height || !prof.age || !prof.gender) { await writeKV(settleKey, today); return; }
-      const { maintenanceCalories: maintenance } = computeNutritionTargets({
-        weight: prof.weight, height: prof.height, age: prof.age, gender: prof.gender,
-        workoutsPerWeek: prof.workouts_per_week,
-      });
-
-      // съедено вчера (из локального хранилища питания)
-      let consumed = 0;
-      const nstr = await readKV(`nutrition_${uid}_${yKey}`);
-      if (nstr) { try { consumed = JSON.parse(nstr).calories || 0; } catch {} }
-
-      if (consumed > 0) {
-        let delta = (consumed - maintenance) / KCAL_PER_KG;
-        delta = Math.max(-0.4, Math.min(0.4, delta)); // защита от мусора (макс ±0.4 кг/день)
-        const newW = parseFloat((prof.weight + delta).toFixed(2));
-        if (newW > 0 && Math.abs(delta) >= 0.01) {
-          await supabase.from('profiles').update({ weight: newW }).eq('id', uid);
-          await supabase.from('weight_log').insert([{ user_id: uid, weight: newW }]);
-          smoothStateUpdate(() => setCurrentWeight(newW));
-          await fetchWeightLog();
-        }
-      }
-      await writeKV(settleKey, today);
-    } catch (e) {}
+  // Вес меняется только когда пользователь сам его вводит. Раньше приложение «досчитывало» вес по
+  // съеденному и по тренировкам и писало в журнал вес, которого никто не взвешивал. Здесь — разовая
+  // уборка ключей, что остались на телефоне от того расчёта.
+  const cleanupWeightAutoCalc = (uid?: string) => {
+    const keys = ['pendingExercises', 'lastActivityTime'];
+    if (uid) keys.push(`pendingExercises_${uid}`, `lastActivityTime_${uid}`, `weightSettle_${uid}`);
+    Promise.allSettled(keys.map(k => kvRemove(k))).catch(() => {});
   };
 
   // ===================== СОХРАНЁННЫЕ АККАУНТЫ =====================
@@ -1101,7 +954,7 @@ function useAppController() {
     setTargetWeight(null); setStartWeight(null); setWorkoutBlocks([]); setPendingWorkoutPlan(null);
     setDailyCalorieNorm(0); setMaintenanceCalories(0); setDailyMacros({ protein: 0, fat: 0, carb: 0 }); setUserGoal('maintain');
     setSelectedMember(null); setMyDayPlan(null); setMemberDayPlan(null); setClientProfile(null);
-    setCompanionBrief(null); setPendingExerciseCount(0); setLastActivityTime(null);
+    setCompanionBrief(null);
     if (restEndsAt) { setRestEndsAt(null); cancelScheduled(REST_TIMER_ID); }
     nutritionExtraRef.current = { key: '', t: ZERO };
   };
@@ -1352,8 +1205,6 @@ function useAppController() {
     smoothStateUpdate(() => setTodayWorkouts((prev: AssignedWorkout[]) => prev.map((w: AssignedWorkout) => w.id === workoutId ? { ...w, workout_data: updatedPlan } : w)));
     await supabase.from('assigned_workouts').update({ workout_data: updatedPlan }).eq('id', workoutId);
     if (workoutToUpdate.client_id === session?.user?.id) {
-      const exerciseData = updatedPlan.find((e: WorkoutData) => e.id === exerciseId);
-      if (exerciseData) await registerActivityForWeightLoss([exerciseData], isNowCompleted);
     }
   };
 
@@ -1471,7 +1322,7 @@ function useAppController() {
               ]);
               await Promise.allSettled([
                 kvRemove(`chatSessions_${uid}`), kvRemove(chatDeletesKey(uid)), kvRemove(`companionBrief_${uid}`), kvRemove(`weight_logs_${uid}`),
-                kvRemove(`workoutBlocks_${uid}`), kvRemove(pendingKey(uid)), kvRemove(activityKey(uid)),
+                kvRemove(`workoutBlocks_${uid}`), kvRemove(`trainingLevel_${uid}`),
               ]);
             }
             await persistAccounts((await kvGetJSON<SavedAccount[]>('savedAccounts', [])).filter(a => a.id !== uid));
@@ -1607,7 +1458,6 @@ function useAppController() {
       const withIds: WorkoutData[] = newParsedData.map((ex, i) => ({ ...ex, id: `manual_${Date.now()}_${i}` }));
       await appendToTodayWorkout(withIds, noteText.trim());
       loadHistory();
-      await registerActivityForWeightLoss(withIds, true);
       appAlert('Записано 💪', `Добавлено в журнал: ${withIds.length} ${plural(withIds.length, ['подход', 'подхода', 'подходов'])}.`);
       return true;
     } catch (e: any) { appAlert('Ошибка связи', e.message); return false; } finally { setIsLoading(false); }
@@ -1622,7 +1472,6 @@ function useAppController() {
       const rawText = parsed.map(p => `${p.exercise} ${p.weight}кг x ${p.reps}`).join('\n');
       await appendToTodayWorkout(parsed, rawText);
       loadHistory();
-      await registerActivityForWeightLoss(parsed, true);
       appAlert('Тренировка записана 💪', `Добавлено в журнал: ${parsed.length} ${plural(parsed.length, ['подход', 'подхода', 'подходов'])}.`);
       return true;
     } catch (e: any) { appAlert('Ошибка', e.message); return false; } finally { setIsLoading(false); }
@@ -1699,6 +1548,7 @@ function useAppController() {
       } catch {}
     }
     return buildCompanionContext({
+      trainingLevel,
       name: displayName, role: session?.user?.user_metadata?.role || userRole, goal: userGoal,
       currentWeight, startWeight, targetWeight,
       weightLogs: recentWeightLogs.length ? recentWeightLogs : weightHistoryLogs,
@@ -1945,6 +1795,27 @@ function useAppController() {
     scheduleRestNotification(endsAt);
   };
   const stopRestTimer = () => { setRestEndsAt(null); cancelScheduled(REST_TIMER_ID); };
+  // Уровень подготовки — свой у каждого аккаунта на телефоне. uid рядом со значением, чтобы после
+  // переключения аккаунта ни на миг не подставился чужой уровень.
+  const [levelChoice, setLevelChoice] = useState<{ uid: string; id: TrainingLevel }>({ uid: '', id: 'auto' });
+  const levelUid = session?.user?.id || '';
+  const trainingLevel: TrainingLevel = levelChoice.uid === levelUid ? levelChoice.id : 'auto';
+  useEffect(() => {
+    if (!levelUid) return;
+    let cancelled = false;
+    kvGet(`trainingLevel_${levelUid}`).then(v => {
+      // Если пользователь успел выбрать уровень до ответа хранилища — его выбор важнее.
+      if (!cancelled) setLevelChoice(prev => (prev.uid === levelUid ? prev : { uid: levelUid, id: levelInfo(v).id }));
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [levelUid]);
+  const changeTrainingLevel = (id: TrainingLevel) => {
+    setLevelChoice({ uid: levelUid, id });
+    kvSet(`trainingLevel_${levelUid}`, id);
+    const rest = levelInfo(id).rest;
+    if (rest !== null && restDuration !== 0) changeRestDuration(rest); // выключенный таймер не включаем
+  };
+
   const changeRestDuration = (seconds: number) => { setRestDuration(seconds); kvSet('restDuration', String(seconds)); if (seconds === 0) stopRestTimer(); };
 
   // --- 📈 УЛУЧШЕННЫЙ ГРАФИК ВЕСА ---
@@ -2149,7 +2020,7 @@ function useAppController() {
 
     // workout journal
     history, sendToAI, addStructuredWorkout,
-    isGeneratingPlan, generateAiWorkoutPlan, pendingWorkoutPlan, setPendingWorkoutPlan, sendPlanToJournal,
+    trainingLevel, changeTrainingLevel, isGeneratingPlan, generateAiWorkoutPlan, pendingWorkoutPlan, setPendingWorkoutPlan, sendPlanToJournal,
     workoutBlocks, setWorkoutBlocks, journalDayGroups, deleteJournalSets,
     exerciseStats, workoutSummary,
     restEndsAt, restDuration, startRestTimer, adjustRestTimer, stopRestTimer, changeRestDuration,

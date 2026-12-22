@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Platform, UIManager, LogBox, ActivityIndicator, Text, TextInput, StatusBar } from 'react-native';
+import { View, Platform, UIManager, LogBox, ActivityIndicator, StatusBar } from 'react-native';
 import * as NavigationBar from 'expo-navigation-bar';
 import { AppProvider, useApp } from './src/context/AppContext';
 import AuthScreen from './src/screens/AuthScreen';
@@ -23,16 +23,8 @@ if (Platform.OS === 'android') {
   NavigationBar.setButtonStyleAsync('light').catch(() => {});
 }
 
-// Текст в приложении НЕ должен зависеть от системного размера шрифта.
-// Отключаем масштабирование глобально для всех Text/TextInput.
-const TextAny = Text as any;
-TextAny.defaultProps = TextAny.defaultProps || {};
-TextAny.defaultProps.allowFontScaling = false;
-TextAny.defaultProps.maxFontSizeMultiplier = 1;
-const TextInputAny = TextInput as any;
-TextInputAny.defaultProps = TextInputAny.defaultProps || {};
-TextInputAny.defaultProps.allowFontScaling = false;
-TextInputAny.defaultProps.maxFontSizeMultiplier = 1;
+// Системный размер шрифта приложение игнорирует: Text и TextInput берутся из
+// src/components/AppText (там же подстройка текста под ширину экрана).
 
 LogBox.ignoreLogs([
   'VirtualizedLists should never be nested',

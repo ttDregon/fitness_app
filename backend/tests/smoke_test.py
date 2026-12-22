@@ -177,7 +177,7 @@ check("old client plan 200", r.status_code == 200 and r.json()["plan"]["exercise
 r = c.post("/parse_meals", json={"text": "овсянка", "user_id": "u1"})
 check("old client parse_meals 200", r.status_code == 200, r.text[:200])
 r = c.post("/calculate_loss", json={"weight": 80, "exercises": [{"exercise": "x"}, {"exercise": "y"}]})
-check("calculate_loss", r.status_code == 200 and r.json()["burned_kcal"] == 30)
+check("calculate_loss: old clients no longer change weight", r.status_code == 200 and r.json()["weight_loss_kg"] == 0)
 
 print("ALL OK" if ok else "SOME FAILED")
 sys.exit(0 if ok else 1)

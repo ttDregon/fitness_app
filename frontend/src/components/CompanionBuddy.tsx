@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, Animated, Easing, PanResponder, AccessibilityInfo, StyleSheet } from 'react-native';
+import { View, Pressable, Animated, Easing, PanResponder, AccessibilityInfo, StyleSheet } from 'react-native';
+import { Text } from './AppText';
 import { Ionicons } from '@expo/vector-icons';
 import { Mascot, type MascotFace } from './Mascot';
 import { buddyPhrases, isBuddyAsleep } from '../utils/buddy';

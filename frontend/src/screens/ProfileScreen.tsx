@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, ScrollView, StatusBar } from 'react-native';
+import { View, TouchableOpacity, ScrollView, StatusBar } from 'react-native';
+import { Text } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
 import { styles } from '../styles';
 import { COLORS, GRADIENTS } from '../theme';

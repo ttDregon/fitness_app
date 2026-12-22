@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, TouchableOpacity, StatusBar, ScrollView, ActivityIndicator } from 'react-native';
+import { View, TouchableOpacity, StatusBar, ScrollView, ActivityIndicator } from 'react-native';
+import { Text } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Polyline, Circle, Line, Defs, LinearGradient, Stop, Path } from 'react-native-svg';
 import { styles } from '../styles';
@@ -114,7 +115,7 @@ export default function StatsScreen() {
     <ScrollView contentContainerStyle={styles.mainContent} showsVerticalScrollIndicator={false}>
       <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
       <View style={styles.header}>
-        <View style={{ flex: 1, marginRight: 15 }}><Text style={styles.pageTitle} numberOfLines={1}>Статистика</Text></View>
+        <View style={{ flex: 1, marginRight: 15 }}><Text style={styles.pageTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>Статистика</Text></View>
         <TouchableOpacity onPress={() => handleTabChange('profile')} style={styles.profileBtn}><Ionicons name="person-circle-outline" size={42} color={COLORS.textPrimary} /></TouchableOpacity>
       </View>
 

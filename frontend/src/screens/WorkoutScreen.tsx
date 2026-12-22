@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, ScrollView, StatusBar, Modal } from 'react-native';
+import { View, TouchableOpacity, ActivityIndicator, ScrollView, StatusBar, Modal } from 'react-native';
+import { Text, TextInput } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
 import { GradientButton } from '../components/Gradient';
 import { KeyboardAvoid } from '../components/KeyboardAvoid';
@@ -9,6 +10,7 @@ import { groupWorkoutData } from '../utils/workout';
 import { exerciseKey, formatSet, type ExerciseStat } from '../utils/stats';
 import { ymd, parseYmd, plural } from '../utils/date';
 import { useApp } from '../context/AppContext';
+import { TRAINING_LEVELS, levelInfo, setProblem } from '../utils/training';
 import { appAlert } from '../components/AppAlert';
 import { EXERCISES, EXERCISE_GROUPS } from '../data/exercises';
 import type { ExerciseDef } from '../data/exercises';
@@ -148,11 +150,12 @@ function RestTimerBar({ endsAt, onAdjust, onStop }: { endsAt: number; onAdjust: 
 export default function WorkoutScreen() {
   const {
     handleTabChange, sendToAI, isLoading, addStructuredWorkout,
-    isGeneratingPlan, generateAiWorkoutPlan, pendingWorkoutPlan, setPendingWorkoutPlan,
+    trainingLevel, changeTrainingLevel, isGeneratingPlan, generateAiWorkoutPlan, pendingWorkoutPlan, setPendingWorkoutPlan,
     workoutBlocks: blocks, setWorkoutBlocks: setBlocks, journalDayGroups: dayGroups, deleteJournalSets,
     exerciseStats, restEndsAt, restDuration, startRestTimer, adjustRestTimer, stopRestTimer, changeRestDuration,
     askCompanion,
   } = useApp();
+  const level = levelInfo(trainingLevel);
   const [note, setNote] = useState('');
   const scrollRef = useRef<ScrollView>(null);
   const builderY = useRef(0);
@@ -276,6 +279,10 @@ export default function WorkoutScreen() {
   const doneCount = blocks.reduce((n, b) => n + b.sets.filter(isDone).length, 0);
 
   const saveBlocks = async () => {
+    for (const b of blocks) {
+      const i = b.sets.findIndex(s => s.completed && setProblem(s.reps, s.weight));
+      if (i >= 0) { appAlert('Проверь подход', `${b.exercise}, подход ${i + 1}: ${setProblem(b.sets[i].reps, b.sets[i].weight)}.`); return; }
+    }
     const items = blocks
       .flatMap(b => b.sets.filter(isDone).map(s => ({ exercise: b.exercise, weight: Number(s.weight) || 0, reps: Number(s.reps) || 0 })));
     if (items.length === 0) { appAlert('Нечего сохранять', 'Заполни подход и отметь его галочкой ✓ — «выполнено».'); return; }
@@ -354,7 +361,7 @@ export default function WorkoutScreen() {
         <ScrollView ref={scrollRef} contentContainerStyle={styles.mainContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
           <View style={styles.header}>
-            <View style={{ flex: 1, marginRight: 15 }}><Text style={styles.pageTitle} numberOfLines={1}>Личный Журнал</Text></View>
+            <View style={{ flex: 1, marginRight: 15 }}><Text style={styles.pageTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>Личный Журнал</Text></View>
             <TouchableOpacity onPress={() => handleTabChange('profile')} style={styles.profileBtn}><Ionicons name="person-circle-outline" size={42} color={COLORS.textPrimary} /></TouchableOpacity>
           </View>
 
@@ -386,7 +393,7 @@ export default function WorkoutScreen() {
             <View style={aiPlanIconWrap}><Ionicons name="sparkles" size={20} color={COLORS.indigo} /></View>
             <View style={{ flex: 1 }}>
               <Text style={{ color: COLORS.textPrimary, fontSize: 16, fontWeight: '800' }}>Сгенерировать план</Text>
-              <Text style={{ color: COLORS.textMuted, fontSize: 12, marginTop: 2 }}>ИИ подберёт упражнения на группу мышц по твоей истории</Text>
+              <Text style={{ color: COLORS.textMuted, fontSize: 12, marginTop: 2 }}>{level.id === 'auto' ? 'ИИ подберёт упражнения на группу мышц по твоей истории' : `Уровень: ${level.name} · веса по твоей истории`}</Text>
             </View>
             <Ionicons name="chevron-forward" size={20} color={COLORS.textMuted} />
           </TouchableOpacity>
@@ -567,6 +574,22 @@ export default function WorkoutScreen() {
             </View>
 
             <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <Text style={[styles.label, { marginTop: 8 }]}>Мой уровень</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 4 }}>
+                {TRAINING_LEVELS.map(l => {
+                  const active = l.id === level.id;
+                  return (
+                    <TouchableOpacity key={l.id} onPress={() => changeTrainingLevel(l.id)} disabled={isGeneratingPlan} accessibilityRole="radio" accessibilityState={{ checked: active }} style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, marginRight: 8, marginBottom: 8, backgroundColor: active ? COLORS.cyan : COLORS.cardAlt, borderWidth: 1, borderColor: active ? COLORS.cyan : 'rgba(255,255,255,0.08)' }}>
+                      <Text style={{ color: active ? '#06222A' : COLORS.textSecondary, fontWeight: '700', fontSize: 13 }}>{l.name}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+              <View style={{ backgroundColor: COLORS.cardAlt, borderRadius: 16, padding: 14, marginTop: 2, marginBottom: 8 }}>
+                <Text style={{ color: COLORS.textPrimary, fontWeight: '800', fontSize: 14 }}>{level.summary}</Text>
+                <Text style={{ color: COLORS.textSecondary, fontSize: 13, marginTop: 4, lineHeight: 18 }}>{level.description}</Text>
+              </View>
+
               <Text style={[styles.label, { marginTop: 8 }]}>Группа мышц / комплекс</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 4 }}>
                 {EXERCISE_GROUPS.filter(g => g !== 'Все').map(g => (

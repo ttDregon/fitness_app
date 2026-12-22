@@ -4,6 +4,7 @@
 // «пересмотри мою тренировку и посоветуй, что сделать сегодня» компаньон отвечает по
 // реальным записям, а не переспрашивает. Формат — компактный текст по-русски: модели
 // так проще, а размер держим в пределах ~6–8 тыс. символов (бэкенд режет на 9000).
+import { levelPrompt } from './training';
 import type {
   WorkoutData, MealItem, MealLogRow, TrainingSession, WorkoutBuilderBlock, Macros,
 } from '../types';
@@ -46,6 +47,7 @@ const agoLabel = (n: number) =>
 const MEAL_LABELS: Record<string, string> = { breakfast: 'завтрак', lunch: 'обед', dinner: 'ужин', snack: 'перекус' };
 
 export interface CompanionInputs {
+  trainingLevel?: string;
   name: string;
   role: string | null;
   goal: string;
@@ -76,6 +78,8 @@ export function buildCompanionContext(p: CompanionInputs, now = new Date()): str
   const mm = String(now.getMinutes()).padStart(2, '0');
   L.push(`Сейчас: ${today} (${WEEKDAYS[now.getDay()]}), ${hh}:${mm} по времени пользователя.`);
   L.push(`Роль: ${p.role === 'trainer' ? 'тренер (ведёт клиентов, но и сам тренируется)' : 'спортсмен'}.`);
+  const level = levelPrompt(p.trainingLevel);
+  if (level) L.push(level);
 
   // --- Вес ---
   const goalLabel = p.goal === 'lose' ? 'похудение' : p.goal === 'gain' ? 'набор массы' : 'поддержание веса';

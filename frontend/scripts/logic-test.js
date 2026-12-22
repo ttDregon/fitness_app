@@ -11,7 +11,7 @@ const front = path.resolve(__dirname, '..');
 const out = fs.mkdtempSync(path.join(os.tmpdir(), 'striva-logic-'));
 const ts = require(path.join(front, 'node_modules', 'typescript'));
 
-const files = ['src/utils/date.ts', 'src/utils/stats.ts', 'src/utils/companion.ts', 'src/data/exercises.ts', 'src/utils/authErrors.ts', 'src/utils/workout.ts', 'src/utils/premium.ts', 'src/utils/chatSync.ts'];
+const files = ['src/utils/layout.ts', 'src/utils/training.ts', 'src/utils/date.ts', 'src/utils/stats.ts', 'src/utils/companion.ts', 'src/data/exercises.ts', 'src/utils/authErrors.ts', 'src/utils/workout.ts', 'src/utils/premium.ts', 'src/utils/chatSync.ts'];
 for (const f of files) {
   const src = fs.readFileSync(path.join(front, f), 'utf8');
   const js = ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2019 } }).outputText;
@@ -28,6 +28,39 @@ const cs = require(path.join(out, 'src/utils/chatSync.js'));
 
 let ok = true;
 const check = (name, cond, extra = '') => { console.log(`${cond ? 'PASS' : 'FAIL'} ${name} ${extra}`); ok = ok && cond; };
+
+const training = require(path.join(out, 'src/utils/training.js'));
+
+// --- Подстройка под экран и системный шрифт ---
+const layout = require(path.join(out, 'src/utils/layout.js'));
+check('screen: usual phones unchanged', [412, 393, 400, 430, 599].every(w => layout.deviceTextScale(w, 900) === 1));
+check('screen: narrow phones shrink text', layout.deviceTextScale(360, 780) === 0.9 && layout.deviceTextScale(320, 640) === 0.84 && layout.deviceTextScale(280, 600) === 0.84);
+check('screen: tablet slightly larger', layout.deviceTextScale(800, 1280) === 1.1 && layout.deviceTextScale(1280, 800) === 1.1);
+check('screen: bad size → no scaling', layout.deviceTextScale(0, 0) === 1 && layout.deviceTextScale(NaN, 800) === 1);
+check('font: titles shrink fully, captions gently', layout.scaleFont(32, 0.9) === 29 && layout.scaleFont(12, 0.9) === 11.5 && layout.scaleFont(14, 1) === 14);
+check('font: never below 10 (or original if smaller)', layout.scaleFont(11, 0.84) >= 10 && layout.scaleFont(9, 0.84) === 9);
+// Системный размер шрифта отключают только обёртки из components/AppText. Text/TextInput прямо из
+// 'react-native' снова начнут его учитывать — и интерфейс разъедется на маленьких экранах.
+const srcFiles = [];
+const walk = d => fs.readdirSync(d, { withFileTypes: true }).forEach(e => {
+  const f = path.join(d, e.name);
+  if (e.isDirectory()) walk(f); else if (/\.tsx?$/.test(e.name)) srcFiles.push(f);
+});
+walk(path.join(front, 'src'));
+srcFiles.push(path.join(front, 'App.tsx'));
+const rawText = srcFiles.filter(f => !f.endsWith('AppText.tsx')).filter(f => {
+  const code = fs.readFileSync(f, 'utf8');
+  const imports = [...code.matchAll(/import\s*\{([^}]*)\}\s*from\s*'react-native'/g)].map(m => m[1]);
+  return imports.some(list => list.split(',').map(x => x.trim().split(/\s+as\s+/)[0]).some(n => n === 'Text' || n === 'TextInput'))
+    || /Animated\.Text\b|createAnimatedComponent\(\s*Text/.test(code);
+});
+check('Text/TextInput only from components/AppText', rawText.length === 0, rawText.map(f => path.relative(front, f)).join(', '));
+check('level: unknown → auto', training.levelInfo(null).id === 'auto' && training.levelInfo('xxx').id === 'auto');
+check('level: auto adds nothing to AI context', training.levelPrompt('auto') === '');
+check('level: chosen level reaches AI', ['beginner', 'intermediate', 'advanced'].every(id => training.levelPrompt(id).startsWith('Уровень подготовки')));
+
+check('set ok', [['8', ''], ['8', '0'], ['12', '52.5'], ['60', '52.']].every(([r, w]) => training.setProblem(r, w) === null));
+check('set typos caught', [['', '50'], ['0', '50'], ['4.5', '50'], ['8', '2..5'], ['8', '.'], ['8', '5000']].every(([r, w]) => !!training.setProblem(r, w)));
 
 const today = date.getCurrentDateString();
 const d = n => date.addDaysStr(today, n);
@@ -95,6 +128,7 @@ const emptyCtx = comp.buildCompanionContext({
   trainerPlanToday: null, upcomingSessions: [], builderBlocks: [],
 });
 check('empty ctx says journal empty', emptyCtx.includes('Журнал пуст'));
+check('level in companion context', !emptyCtx.includes('Уровень подготовки') && comp.buildCompanionContext({ name: 'X', role: null, goal: 'maintain', currentWeight: 0, startWeight: null, targetWeight: null, weightLogs: [], dailyCalorieNorm: 0, maintenanceCalories: 0, dailyMacros: { protein: 0, fat: 0, carb: 0 }, consumedCalories: 0, consumedMacros: { protein: 0, fat: 0, carb: 0 }, selfMeals: [], assignedMeals: [], waterLiters: 0, dayGroups: { keys: [], map: new Map() }, exerciseStats: {}, summary: empty, trainerPlanToday: null, upcomingSessions: [], builderBlocks: [], trainingLevel: 'advanced' }).includes('Уровень подготовки (выбран пользователем): Профи'));
 
 check('auth error translate', auth.translateAuthError({ message: 'Invalid login credentials' }) === 'Неверный email или пароль.');
 check('auth unknown passthrough', auth.translateAuthError({ message: 'weird thing' }) === 'weird thing');

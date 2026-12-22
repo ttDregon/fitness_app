@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, ScrollView, StatusBar, Modal } from 'react-native';
+import { View, TouchableOpacity, ActivityIndicator, ScrollView, StatusBar, Modal } from 'react-native';
+import { Text, TextInput } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
 import { GradientButton } from '../components/Gradient';
 import { KeyboardAvoid } from '../components/KeyboardAvoid';
@@ -153,7 +154,7 @@ export default function ChatScreen() {
            <Ionicons name="menu" size={32} color={COLORS.textPrimary} />
         </TouchableOpacity>
         <View style={{ flex: 1, marginRight: 15 }}>
-           <Text style={styles.pageTitle} numberOfLines={1}>{activeChatId ? activeChat?.title : 'Компаньон'}</Text>
+           <Text style={styles.pageTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{activeChatId ? activeChat?.title : 'Компаньон'}</Text>
         </View>
         <TouchableOpacity onPress={() => handleTabChange('profile')} style={styles.profileBtn}>
            <Ionicons name="person-circle-outline" size={42} color={COLORS.textPrimary} />
@@ -225,9 +226,9 @@ export default function ChatScreen() {
                   <View style={workoutPlanCard}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
                       <Ionicons name="barbell" size={16} color={COLORS.amber} />
-                      <Text style={workoutPlanTitle} numberOfLines={1}>{msg.workoutPlan.plan_name || 'Тренировка'}</Text>
+                      <Text style={[workoutPlanTitle, { flexShrink: 1 }]}>{msg.workoutPlan.plan_name || 'Тренировка'}</Text>
                     </View>
-                    <Text style={workoutPlanExercises} numberOfLines={2}>
+                    <Text style={workoutPlanExercises}>
                       {msg.workoutPlan.exercises.map(e => e.exercise).join(' · ')}
                     </Text>
                     <TouchableOpacity onPress={() => sendPlanToJournal(msg.workoutPlan!)} style={addPlanBtn}>

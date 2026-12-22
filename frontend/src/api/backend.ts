@@ -60,13 +60,6 @@ export async function parseMeals(text: string, userId?: string): Promise<any> {
   return response.json();
 }
 
-// Расчёт сожжённых калорий -> { burned_kcal, weight_loss_kg }
-export async function calculateLoss(weight: number, exercises: WorkoutData[]): Promise<any> {
-  const response = await post('/calculate_loss', { weight, exercises }, 30000);
-  if (!response.ok) throw new Error('calculate_loss failed');
-  return response.json();
-}
-
 // Отправить пуш конкретному пользователю (через бэкенд → Expo Push API).
 // Fire-and-forget: любые ошибки глушим, чтобы не ломать основной поток.
 export async function notifyUser(toUserId: string, title: string, body: string, data: Record<string, any> = {}): Promise<void> {

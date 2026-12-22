@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, Modal, Animated, Alert, Share } from 'react-native';
+import { View, TouchableOpacity, ScrollView, Modal, Animated, Alert, Share } from 'react-native';
+import { Text, TextInput } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
 import { GradientButton } from '../components/Gradient';
 import { KeyboardAvoid } from '../components/KeyboardAvoid';
@@ -157,7 +158,7 @@ export default function ClubScreen() {
   return (
     <View style={styles.mainContent}>
       <View style={styles.header}>
-        <View style={{ flex: 1, marginRight: 15 }}><Text style={styles.pageTitle} numberOfLines={1}>Клубы</Text></View>
+        <View style={{ flex: 1, marginRight: 15 }}><Text style={styles.pageTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>Клубы</Text></View>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           {userRole === 'trainer' && (<TouchableOpacity onPress={() => requirePremium('trainer') && openAnimatedModal(setIsCreatingGroup)} style={{ marginRight: 14 }}><Ionicons name="add-circle" size={38} color={COLORS.rose} /></TouchableOpacity>)}
           <TouchableOpacity onPress={() => openAnimatedModal(setIsJoiningGroup)} style={{ marginRight: 14 }}><Ionicons name="enter-outline" size={34} color={COLORS.rose} /></TouchableOpacity>

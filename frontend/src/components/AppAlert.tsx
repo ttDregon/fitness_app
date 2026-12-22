@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Modal, View, Text, TouchableOpacity, Alert } from 'react-native';
+import { Modal, View, TouchableOpacity, Alert } from 'react-native';
+import { Text } from './AppText';
 import { COLORS } from '../theme';
 
 // Тёмная модалка в стиле приложения вместо системного белого Alert.
